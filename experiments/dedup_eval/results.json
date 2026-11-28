@@ -1,0 +1,75 @@
+{
+  "algorithm": "image_fingerprint.compute / is_similar",
+  "decision_threshold": {
+    "max_hash": 10,
+    "max_color": 16.0
+  },
+  "transform": "resize 1/2 + JPEG quality 60 + crop 2%",
+  "image_count": 312,
+  "extension_counts": {
+    ".jpg": 152,
+    ".png": 160
+  },
+  "sensitivity": [
+    {
+      "merge_hash": 4,
+      "merge_color": 4.0,
+      "merged_pairs": 192,
+      "representatives": 199,
+      "detected": 193,
+      "positive_total": 199,
+      "false_positives": 11,
+      "negative_total": 19701,
+      "detection_rate": 0.9698,
+      "false_positive_rate": 0.000558
+    },
+    {
+      "merge_hash": 6,
+      "merge_color": 6.0,
+      "merged_pairs": 203,
+      "representatives": 194,
+      "detected": 188,
+      "positive_total": 194,
+      "false_positives": 6,
+      "negative_total": 18721,
+      "detection_rate": 0.9691,
+      "false_positive_rate": 0.00032
+    },
+    {
+      "merge_hash": 8,
+      "merge_color": 8.0,
+      "merged_pairs": 208,
+      "representatives": 192,
+      "detected": 186,
+      "positive_total": 192,
+      "false_positives": 4,
+      "negative_total": 18336,
+      "detection_rate": 0.9688,
+      "false_positive_rate": 0.000218
+    },
+    {
+      "merge_hash": 10,
+      "merge_color": 10.0,
+      "merged_pairs": 210,
+      "representatives": 190,
+      "detected": 184,
+      "positive_total": 190,
+      "false_positives": 2,
+      "negative_total": 17955,
+      "detection_rate": 0.9684,
+      "false_positive_rate": 0.000111
+    }
+  ],
+  "primary": {
+    "merge_hash": 8,
+    "merge_color": 8.0,
+    "merged_pairs": 208,
+    "representatives": 192,
+    "detected": 186,
+    "positive_total": 192,
+    "false_positives": 4,
+    "negative_total": 18336,
+    "detection_rate": 0.9688,
+    "false_positive_rate": 0.000218
+  }
+}

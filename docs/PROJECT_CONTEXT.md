@@ -33,7 +33,7 @@
 ```
 secret/
 ├── CLAUDE.md / .cursor/rules/   # AI 协作规则
-├── schema.sql                   # 初始建表脚本（已落后于迁移，见 5.x）
+├── schema.sql                   # 建表脚本（已与最新迁移同步，含 collage/openid/image_fp 等字段）
 ├── MVP规划文档.md               # 产品规划（与实现有偏差，见第 6 节）
 ├── docs/PROJECT_CONTEXT.md      # 本文件
 ├── client/                      # uni-app 前端
@@ -434,7 +434,7 @@ tabBar 为自定义（`"custom": true`，组件 `components/AppTabBar.vue` + `cu
 
 ### 5.4 工程与一致性
 
-- `schema.sql` 缺 `wear_log.collage`，与迁移不同步
+- `schema.sql` 已包含 `wear_log.collage` 等最新字段，与迁移保持同步（`schema.sql:118`）
 - 接口前缀 `/api` 与 `/api/v1/test` 不一致（test 仅 DEBUG 注册，影响小）
 - `AppLoading` / `AppEmpty` / `useRequest` 已封装，多数页面未使用
 - 测试中大量使用 `datetime.utcnow()`，pytest 有弃用警告（不影响结果）

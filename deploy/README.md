@@ -18,7 +18,7 @@
 | 服务器 | 2 核 4G 起（抠图模型常驻内存约几百 MB）；系统 Ubuntu 24.04；安全组放行 22、80、443 |
 | 域名 | 已完成 ICP 备案；添加一条 A 记录，例如 `api.你的域名` → 服务器公网 IP |
 | 小程序 | 已注册，拿到 AppID、AppSecret；已完成小程序备案 |
-| 本机 | 代码已提交到 git（`launch-prep` 合并到 `main` 之后再部署） |
+| 本机 | 代码已提交到 git（部署前先确认本地代码已 push 到远程分支） |
 
 下文用 `api.example.com` 代表你的接口域名，请全部替换。
 
@@ -50,12 +50,12 @@ sudo chown -R wardrobe:wardrobe /srv/smart-wardrobe /srv/backups/smart-wardrobe
 
 ## 3. 上传代码
 
-仓库目前没有远程地址，二选一：
+仓库已配置远程地址（`origin`，`github.com/sharynini/yijian-xiaozha.git`），二选一：
 
 **方式 A：从本机用 rsync 直接传**（在你的 Mac 上执行，`服务器IP` 换成实际值）：
 
 ```bash
-cd "/Users/shenhaimeiyouyu/Desktop/个人项目/智能衣柜+轻手帐/secret" && rsync -av --delete --exclude '.git' --exclude 'node_modules' --exclude 'venv' --exclude '__pycache__' --exclude '.env' --exclude '.env.*.local' --exclude 'server/uploads/*' --exclude 'backup*.sql' --exclude 'client/dist' ./ root@服务器IP:/srv/smart-wardrobe/
+cd "/Users/shenhaimeiyouyu/Desktop/个人项目/衣笺小札/secret" && rsync -av --delete --exclude '.git' --exclude 'node_modules' --exclude 'venv' --exclude '__pycache__' --exclude '.env' --exclude '.env.*.local' --exclude 'server/uploads/*' --exclude 'backup*.sql' --exclude 'client/dist' ./ root@服务器IP:/srv/smart-wardrobe/
 ```
 
 传完在服务器上执行 `sudo chown -R wardrobe:wardrobe /srv/smart-wardrobe`。
@@ -208,7 +208,7 @@ crontab -e
 在本机：`client/.env.production` 的 `VITE_API_BASE` 改成 `https://你的接口域名`，`client/src/manifest.json` 填好 AppID，然后：
 
 ```bash
-cd "/Users/shenhaimeiyouyu/Desktop/个人项目/智能衣柜+轻手帐/secret/client" && npm run build:mp-weixin
+cd "/Users/shenhaimeiyouyu/Desktop/个人项目/衣笺小札/secret/client" && npm run build:mp-weixin
 ```
 
 用微信开发者工具导入 `client/dist/build/mp-weixin` 上传体验版。

@@ -1,5 +1,7 @@
 # 智能衣橱 + 轻量穿搭日记 · MVP 规划文档
 
+> ⚠️ **历史规划文档**：本文写于项目早期，部分内容（如"AI/天气本期不做"、接口 `/api/v1` 前缀、"近 14 天"推荐窗口）已被后续实现推翻。**当前以 [`docs/PROJECT_CONTEXT.md`](docs/PROJECT_CONTEXT.md) 为准**，本文仅供追溯规划演进，不作为现状说明。
+>
 > 技术栈：前端 uni-app（Vue3 + script setup） / 后端 Python Flask + MySQL
 
 ## 1. 项目一句话定位

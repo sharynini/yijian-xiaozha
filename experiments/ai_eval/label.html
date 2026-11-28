@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>衣物标注工具</title>
+<style>
+  :root { --pink:#ff8fb1; --ink:#4a3f44; --muted:#8a7f88; --line:#f3d5dc; --bg:#fff8f5; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,"PingFang SC",sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; gap:12px; align-items:center; padding:12px 20px; background:#fff; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0 12px 0 0; }
+  .btn { border:1px solid var(--line); background:#fff; border-radius:999px; padding:6px 14px; cursor:pointer; font-size:14px; }
+  .btn.primary { background:var(--pink); color:#fff; border-color:var(--pink); }
+  .progress { flex:1; min-width:160px; height:8px; background:#f6e6ec; border-radius:99px; overflow:hidden; }
+  .progress i { display:block; height:100%; background:var(--pink); width:0; }
+  main { display:grid; grid-template-columns: minmax(300px, 1fr) 520px; gap:20px; padding:20px; }
+  .photo { background:#fff; border-radius:16px; display:flex; align-items:center; justify-content:center; min-height:70vh; position:relative; }
+  .photo img { max-width:100%; max-height:76vh; object-fit:contain; }
+  .photo .name { position:absolute; left:12px; top:10px; font-size:12px; color:var(--muted); }
+  .panel { background:#fff; border-radius:16px; padding:16px 18px; }
+  .group { margin-bottom:16px; }
+  .group h3 { margin:0 0 8px; font-size:14px; }
+  .group h3 small { color:var(--muted); font-weight:normal; }
+  .opts { display:flex; flex-wrap:wrap; gap:8px; }
+  .opt { border:1px solid var(--line); background:#fffdfb; border-radius:10px; padding:6px 12px; cursor:pointer; font-size:14px; user-select:none; }
+  .opt.on { background:var(--pink); color:#fff; border-color:var(--pink); }
+  .opt.primary::after { content:" ★"; }
+  .opt kbd { font-size:11px; opacity:.6; margin-right:4px; }
+  .nav { display:flex; gap:10px; justify-content:space-between; margin-top:8px; }
+  .hint { font-size:12px; color:var(--muted); line-height:1.7; }
+  .warn { color:#e05c5c; font-size:13px; min-height:18px; }
+  .empty { padding:80px 20px; text-align:center; color:var(--muted); line-height:2; }
+</style>
+</head>
+<body>
+<header>
+  <h1>👗 衣物标注</h1>
+  <label class="btn primary">选择照片文件夹<input id="dir" type="file" webkitdirectory multiple hidden></label>
+  <label class="btn">导入已有标注<input id="imp" type="file" accept=".csv" hidden></label>
+  <button class="btn" id="exp">导出标注</button>
+  <div class="progress"><i id="bar"></i></div>
+  <span id="count">0 / 0</span>
+</header>
+
+<div id="empty" class="empty">
+  点「选择照片文件夹」，选要标注的照片文件夹（如 <b>cloth-pictures</b> 或 <b>cloth-real</b>）。<br>
+  标注会自动保存在本浏览器里（每个文件夹分开保存），关掉再打开、重新选同一个文件夹即可继续；<br>
+  标完点「导出标注」，得到 <code>labels-文件夹名.csv</code>，放到 <code>secret/experiments/ai_eval/</code> 下。
+</div>
+
+<main id="app" hidden>
+  <div class="photo"><span class="name" id="name"></span><img id="img" alt=""></div>
+  <div class="panel">
+    <div class="group"><h3>类型 <small>单选，按数字键 1–8</small></h3><div class="opts" id="type"></div></div>
+    <div class="group"><h3>颜色 <small>可多选；第一个点的是主色 ★，其余是「答了也算对」的颜色</small></h3><div class="opts" id="color"></div></div>
+    <div class="group"><h3>季节 <small>可多选：选出所有「模型答了也算对」的</small></h3><div class="opts" id="season"></div></div>
+    <div class="group"><h3>场合 <small>可多选，规则同上</small></h3><div class="opts" id="occasion"></div></div>
+    <div class="group"><h3>背景 <small>单选，按 Q / W</small></h3><div class="opts" id="bg"></div></div>
+    <div class="warn" id="warn"></div>
+    <div class="nav">
+      <button class="btn" id="prev">← 上一张</button>
+      <button class="btn" id="skip">跳过（不是衣物 / 看不清）</button>
+      <button class="btn primary" id="next">下一张 →（Enter）</button>
+    </div>
+    <p class="hint">
+      标注时<b>不要</b>参考 AI 的结果，按你自己的判断来。<br>
+      背景「干净」：纯色 / 白底商品图；「复杂」：地板、床、衣架、模特、杂物等。<br>
+      跳过的照片不参与实验。
+    </p>
+  </div>
+</main>
+
+<script>
+const OPTIONS = {
+  type: ['上装','下装','连衣裙','外套','鞋子','包包','帽子','配饰'],
+  color: ['黑色','白色','灰色','米色','卡其','棕色','蓝色','牛仔蓝','绿色','红色','粉色','紫色','黄色','橙色','花色'],
+  season: ['春','夏','秋','冬','全季'],
+  occasion: ['日常','工作','运动','正式'],
+  bg: ['干净','复杂'],
+};
+const MULTI = { color: true, season: true, occasion: true };
+const STORE_PREFIX = 'yijian-ai-eval-labels-v1';
+let folder = '';       // 当前照片文件夹名：不同文件夹分开保存、分开导出（手机照片和截图可能重名）
+const storeKey = () => `${STORE_PREFIX}:${folder}`;
+
+let files = [];        // File[]
+let idx = 0;
+let labels = {};       // { filename: {type, color:[], season:[], occasion:[], bg, skip} }
+let urls = {};
+
+function load() { try { return JSON.parse(localStorage.getItem(storeKey())) || {}; } catch (e) { return {}; } }
+function save() { try { localStorage.setItem(storeKey(), JSON.stringify(labels)); } catch (e) {} }
+function cur() { return files[idx] && files[idx].name; }
+function rec() { const n = cur(); if (!labels[n]) labels[n] = { color: [], season: [], occasion: [] }; return labels[n]; }
+
+function render() {
+  const n = cur();
+  if (!n) return;
+  if (!urls[n]) urls[n] = URL.createObjectURL(files[idx]);
+  document.getElementById('img').src = urls[n];
+  document.getElementById('name').textContent = `${idx + 1}. ${n}${labels[n] && labels[n].skip ? '（已跳过）' : ''}`;
+  const r = labels[n] || {};
+  for (const key of Object.keys(OPTIONS)) {
+    const box = document.getElementById(key);
+    box.innerHTML = '';
+    OPTIONS[key].forEach((v, i) => {
+      const el = document.createElement('span');
+      const on = MULTI[key] ? (r[key] || []).includes(v) : r[key] === v;
+      el.className = 'opt' + (on ? ' on' : '') + (key === 'color' && r.color && r.color[0] === v ? ' primary' : '');
+      const k = key === 'type' ? `<kbd>${i + 1}</kbd>` : key === 'bg' ? `<kbd>${'QW'[i]}</kbd>` : '';
+      el.innerHTML = k + v;
+      el.onclick = () => pick(key, v);
+      box.appendChild(el);
+    });
+  }
+  const done = files.filter(f => labels[f.name] && (labels[f.name].skip || complete(labels[f.name]))).length;
+  document.getElementById('count').textContent = `${done} / ${files.length}`;
+  document.getElementById('bar').style.width = (files.length ? done / files.length * 100 : 0) + '%';
+  document.getElementById('warn').textContent = '';
+}
+
+function pick(key, v) {
+  const r = rec(); r.skip = false;
+  if (MULTI[key]) {
+    const arr = r[key] || (r[key] = []);
+    const i = arr.indexOf(v);
+    i >= 0 ? arr.splice(i, 1) : arr.push(v);
+  } else {
+    r[key] = v;
+  }
+  save(); render();
+}
+
+function complete(r) { return r.type && r.bg && r.color.length && r.season.length && r.occasion.length; }
+
+function go(step, force) {
+  if (step > 0 && !force) {
+    const r = labels[cur()];
+    if (!r || !(r.skip || complete(r))) {
+      document.getElementById('warn').textContent = '五项都要选（颜色 / 季节 / 场合至少选一个），或点「跳过」';
+      return;
+    }
+  }
+  idx = Math.max(0, Math.min(files.length - 1, idx + step));
+  render();
+}
+
+document.getElementById('dir').onchange = (e) => {
+  const all = [...e.target.files];
+  folder = all.length ? (all[0].webkitRelativePath || '').split('/')[0] : '';
+  labels = load();
+  // 只取文件夹第一层的照片，不进子文件夹
+  files = all
+    .filter(f => /\.(jpe?g|png|webp)$/i.test(f.name) && !f.name.startsWith('.')
+                 && (f.webkitRelativePath || '').split('/').length === 2)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  document.querySelector('header h1').textContent = `👗 衣物标注 · ${folder}`;
+  // 从第一张还没标完的开始
+  idx = Math.max(0, files.findIndex(f => !(labels[f.name] && (labels[f.name].skip || complete(labels[f.name])))));
+  document.getElementById('empty').hidden = true;
+  document.getElementById('app').hidden = false;
+  render();
+};
+
+document.getElementById('prev').onclick = () => go(-1);
+document.getElementById('next').onclick = () => go(1);
+document.getElementById('skip').onclick = () => { labels[cur()] = { skip: true, color: [], season: [], occasion: [] }; save(); go(1, true); };
+
+document.addEventListener('keydown', (e) => {
+  if (!files.length) return;
+  if (e.key >= '1' && e.key <= '8') pick('type', OPTIONS.type[+e.key - 1]);
+  else if (e.key === 'q' || e.key === 'Q') pick('bg', '干净');
+  else if (e.key === 'w' || e.key === 'W') pick('bg', '复杂');
+  else if (e.key === 'Enter') go(1);
+  else if (e.key === 'ArrowLeft') go(-1);
+  else if (e.key === 'ArrowRight') go(1);
+});
+
+// ---------- CSV 导入 / 导出 ----------
+const COLS = ['filename', 'type', 'colors', 'seasons', 'occasions', 'background', 'skip'];
+function csvCell(s) { s = String(s ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }
+
+document.getElementById('exp').onclick = () => {
+  const names = files.length ? files.map(f => f.name) : Object.keys(labels).sort();
+  const rows = [COLS.join(',')];
+  names.forEach(n => {
+    const r = labels[n];
+    if (!r || !(r.skip || complete(r))) return;
+    rows.push([n, r.type || '', (r.color || []).join('|'), (r.season || []).join('|'),
+               (r.occasion || []).join('|'), r.bg || '', r.skip ? 1 : 0].map(csvCell).join(','));
+  });
+  const blob = new Blob(['﻿' + rows.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `labels-${folder}.csv`; a.click();
+};
+
+document.getElementById('imp').onchange = async (e) => {
+  const text = (await e.target.files[0].text()).replace(/^﻿/, '');
+  const lines = text.split(/\r?\n/).filter(Boolean);
+  const head = lines.shift().split(',');
+  lines.forEach(line => {
+    const v = line.split(',');   // 文件名里没有逗号时足够用
+    const g = (k) => v[head.indexOf(k)] || '';
+    const split = (s) => s ? s.split('|') : [];
+    labels[g('filename')] = { type: g('type'), color: split(g('colors')), season: split(g('seasons')),
+                              occasion: split(g('occasions')), bg: g('background'), skip: g('skip') === '1' };
+  });
+  save(); render();
+  alert(`已导入 ${lines.length} 条标注`);
+};
+</script>
+</body>
+</html>
